@@ -1,0 +1,63 @@
+erDiagram
+    categories ||--o{ products : contains
+    users ||--o{ cart_items : has
+    users ||--o{ order_requests : places
+    users ||--o{ order_requests : manages
+    users ||--o{ sales : sells
+    users ||--o{ order_messages : sends
+    users |o--o{ clients : created_by
+    products ||--o{ cart_items : in_cart
+    products ||--o{ sales : sold
+    products ||--o{ order_request_items : line_item
+    clients ||--o{ sales : buys
+    order_requests ||--|{ order_request_items : items
+    order_requests ||--o{ order_messages : chat
+
+    categories {
+        serial id PK
+        varchar name UK
+    }
+    products {
+        serial id PK
+        int category_id FK
+        numeric price
+        int stock_quantity
+    }
+    users {
+        serial id PK
+        bigint telegram_id UK
+        userrole role
+    }
+    clients {
+        serial id PK
+        varchar full_name
+        int created_by_id FK
+    }
+    sales {
+        serial id PK
+        int product_id FK
+        int client_id FK
+        int seller_id FK
+        numeric amount
+    }
+    cart_items {
+        serial id PK
+        int user_id FK
+        int product_id FK
+    }
+    order_requests {
+        serial id PK
+        int user_id FK
+        int assigned_to_id FK
+        orderrequeststatus status
+    }
+    order_request_items {
+        serial id PK
+        int order_request_id FK
+        int product_id FK
+    }
+    order_messages {
+        serial id PK
+        int order_request_id FK
+        int sender_id FK
+    }
