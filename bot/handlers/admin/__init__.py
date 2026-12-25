@@ -1,6 +1,13 @@
 from aiogram import Router
 
-from bot.handlers.admin import categories, panel, product_callbacks, products, sellers, stats
+from bot.handlers.admin import (
+    categories,
+    panel,
+    product_callbacks,
+    products,
+    sellers,
+    stats,
+)
 
 router = Router()
 router.include_router(panel.router)

@@ -1,4 +1,4 @@
-from database.enums import ACTIVE_ORDER_STATUSES, OrderRequestStatus
+from database.enums import ACTIVE_ORDER_STATUSES
 from database.models import OrderRequest
 from bot.utils.formatters import format_order_chat, format_order_request
 

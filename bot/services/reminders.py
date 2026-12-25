@@ -1,5 +1,5 @@
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from aiogram import Bot
 
@@ -7,6 +7,7 @@ from bot.config import settings
 from bot.keyboards.orders import staff_order_notify_kb
 from bot.keyboards.shop import shop_order_reply_kb
 from bot.utils.order_status import format_installation_datetime
+from bot.utils.time import tomsk_now
 from database.repositories import OrderRequestRepository, UserRepository
 from database.session import async_session
 
@@ -17,10 +18,13 @@ _last_export_week: tuple[int, int] | None = None  # (year, week)
 
 
 async def run_scheduled_jobs(bot: Bot) -> None:
-    """Вызывается раз в час; в заданный час — напоминания и еженедельный отчёт."""
+    """Вызывается раз в час.
+
+    В заданный час — напоминания и еженедельный отчёт.
+    """
     global _last_run_date, _last_export_week
 
-    now = datetime.now()
+    now = tomsk_now()
     today = now.date()
 
     if now.hour != settings.scheduler_hour:
@@ -35,7 +39,10 @@ async def run_scheduled_jobs(bot: Bot) -> None:
     await _send_stale_order_reminders(bot)
 
     week_key = (today.year, today.isocalendar()[1])
-    if today.weekday() == settings.export_weekday and _last_export_week != week_key:
+    if (
+        today.weekday() == settings.export_weekday
+        and _last_export_week != week_key
+    ):
         _last_export_week = week_key
         await _send_weekly_export(bot)
 
@@ -56,7 +63,8 @@ async def _send_installation_reminders(bot: Bot, today: date) -> None:
                     order.user.telegram_id,
                     (
                         f"🔔 <b>Напоминание</b>\n\n"
-                        f"Завтра ({inst_d}{inst_t}) запланирована установка по заявке №{order.id}.\n"
+                        f"Завтра ({inst_d}{inst_t}) запланирована установка "
+                        f"по заявке №{order.id}.\n"
                         f"Если планы изменились — напишите менеджеру."
                     ),
                     parse_mode="HTML",
@@ -64,30 +72,46 @@ async def _send_installation_reminders(bot: Bot, today: date) -> None:
                 )
                 order.client_install_reminder_for = tomorrow
             except Exception as e:
-                logger.warning("Client reminder failed for order %s: %s", order.id, e)
+                logger.warning(
+                    "Client reminder failed for order %s: %s", order.id, e
+                )
 
         if orders:
-            lines = [f"📅 <b>Установки на завтра ({tomorrow.strftime('%d.%m.%Y')})</b>\n"]
+            lines = [
+                f"📅 <b>Установки на завтра "
+                f"({tomorrow.strftime('%d.%m.%Y')})</b>\n"
+            ]
             for o in orders:
                 inst_d, inst_t = format_installation_datetime(o)
                 name = o.user.shopper_name or o.user.full_name or "Клиент"
                 lines.append(f"• №{o.id} — {inst_d}{inst_t} — {name}")
             staff_text = "\n".join(lines)
-            markup = staff_order_notify_kb(orders[0].id) if len(orders) == 1 else None
+            markup = (
+                staff_order_notify_kb(orders[0].id)
+                if len(orders) == 1
+                else None
+            )
             for tg_id in set(staff_ids):
                 try:
                     await bot.send_message(
-                        tg_id, staff_text, parse_mode="HTML", reply_markup=markup
+                        tg_id,
+                        staff_text,
+                        parse_mode="HTML",
+                        reply_markup=markup,
                     )
                 except Exception as e:
-                    logger.warning("Staff install reminder failed %s: %s", tg_id, e)
+                    logger.warning(
+                        "Staff install reminder failed %s: %s", tg_id, e
+                    )
 
         await session.commit()
 
 
 async def _send_stale_order_reminders(bot: Bot) -> None:
     async with async_session() as session:
-        stale = await OrderRequestRepository(session).orders_stale_for_staff(hours=24)
+        stale = await OrderRequestRepository(session).orders_stale_for_staff(
+            hours=24
+        )
         if not stale:
             return
         staff_ids = await UserRepository(session).list_staff_telegram_ids()
@@ -99,7 +123,9 @@ async def _send_stale_order_reminders(bot: Bot) -> None:
         markup = staff_order_notify_kb(stale[0].id)
         for tg_id in set(staff_ids):
             try:
-                await bot.send_message(tg_id, text, parse_mode="HTML", reply_markup=markup)
+                await bot.send_message(
+                    tg_id, text, parse_mode="HTML", reply_markup=markup
+                )
             except Exception as e:
                 logger.warning("Stale reminder failed %s: %s", tg_id, e)
 

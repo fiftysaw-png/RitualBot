@@ -24,6 +24,7 @@ from bot.utils.phone import (
     format_ru_phone,
     parse_ru_phone,
 )
+from bot.utils.time import tomsk_today
 
 from database.enums import UserRole
 
@@ -387,7 +388,7 @@ async def sale_amount(message: Message, state: FSMContext):
 async def sale_date(message: Message, state: FSMContext):
 
     if message.text.strip() == "-":
-        sale_d = date.today()
+        sale_d = tomsk_today()
 
     else:
         try:

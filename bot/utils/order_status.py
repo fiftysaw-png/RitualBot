@@ -15,27 +15,35 @@ CLIENT_STATUS_MESSAGES: dict[OrderRequestStatus, str] = {
         "⏳ <b>Заявка №{order_id}</b>\n\nПринята, ожидает обработки менеджером."
     ),
     OrderRequestStatus.IN_PROGRESS: (
-        "🔄 <b>Заявка №{order_id}</b>\n\nВ работе. Менеджер свяжется с вами в переписке."
+        "🔄 <b>Заявка №{order_id}</b>\n\n"
+        "В работе. Менеджер свяжется с вами в переписке."
     ),
     OrderRequestStatus.INSTALLATION_SCHEDULED: (
-        "📅 <b>Заявка №{order_id}</b>\n\nНазначена установка: <b>{install_date}{install_time}</b>.\n"
+        "📅 <b>Заявка №{order_id}</b>\n\n"
+        "Назначена установка: <b>{install_date}{install_time}</b>.\n"
         "Если планы изменились — напишите в переписке по заявке."
     ),
     OrderRequestStatus.NO_INSTALLATION: (
-        "📦 <b>Заявка №{order_id}</b>\n\nУстановка не требуется (по согласованию). "
+        "📦 <b>Заявка №{order_id}</b>\n\n"
+        "Установка не требуется (по согласованию). "
         "Заявка продолжает обрабатываться."
     ),
     OrderRequestStatus.COMPLETED: (
         "✅ <b>Заявка №{order_id}</b>\n\nВыполнена. Спасибо за заказ!"
     ),
     OrderRequestStatus.CANCELLED: (
-        "❌ <b>Заявка №{order_id}</b>\n\nОтменена. По вопросам оформите новую заявку в боте."
+        "❌ <b>Заявка №{order_id}</b>\n\n"
+        "Отменена. По вопросам оформите новую заявку в боте."
     ),
 }
 
 
 def format_installation_datetime(order: OrderRequest) -> tuple[str, str]:
-    d = order.installation_date.strftime("%d.%m.%Y") if order.installation_date else "—"
+    d = (
+        order.installation_date.strftime("%d.%m.%Y")
+        if order.installation_date
+        else "—"
+    )
     t = f" в {order.installation_time}" if order.installation_time else ""
     return d, t
 

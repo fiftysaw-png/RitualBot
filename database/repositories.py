@@ -6,7 +6,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from database.enums import ACTIVE_ORDER_STATUSES, OrderRequestStatus, SaleStatus, UserRole
+from bot.utils.time import tomsk_today
+from database.enums import (
+    ACTIVE_ORDER_STATUSES,
+    OrderRequestStatus,
+    SaleStatus,
+    UserRole,
+)
 from database.models import (
     CartItem,
     Category,
@@ -72,7 +78,9 @@ class UserRepository:
         return user
 
     async def deactivate(self, user_id: int) -> bool:
-        result = await self.session.execute(select(User).where(User.id == user_id))
+        result = await self.session.execute(
+            select(User).where(User.id == user_id)
+        )
         user = result.scalar_one_or_none()
         if not user or user.role == UserRole.ADMIN:
             return False
@@ -135,7 +143,9 @@ class ProductRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def list_by_category(self, category_id: int, active_only: bool = True) -> list[Product]:
+    async def list_by_category(
+        self, category_id: int, active_only: bool = True
+    ) -> list[Product]:
         q = select(Product).where(Product.category_id == category_id)
         if active_only:
             q = q.where(Product.is_active.is_(True))
@@ -196,7 +206,10 @@ class ProductRepository:
         result = await self.session.execute(
             select(Product)
             .options(selectinload(Product.category))
-            .where(Product.is_active.is_(True), Product.stock_quantity <= threshold)
+            .where(
+                Product.is_active.is_(True),
+                Product.stock_quantity <= threshold,
+            )
             .order_by(Product.stock_quantity)
         )
         return list(result.scalars().all())
@@ -208,7 +221,9 @@ class ClientRepository:
 
     async def search(self, query: str, limit: int = 20) -> list[Client]:
         pattern = f"%{query}%"
-        conditions = Client.full_name.ilike(pattern) | Client.phone.ilike(pattern)
+        conditions = Client.full_name.ilike(pattern) | Client.phone.ilike(
+            pattern
+        )
         digits = re.sub(r"\D", "", query)
         if len(digits) >= 10:
             if len(digits) == 11 and digits[0] in "78":
@@ -216,7 +231,10 @@ class ClientRepository:
             if len(digits) == 10:
                 conditions = conditions | Client.phone.ilike(f"%{digits}%")
         result = await self.session.execute(
-            select(Client).where(conditions).order_by(Client.full_name).limit(limit)
+            select(Client)
+            .where(conditions)
+            .order_by(Client.full_name)
+            .limit(limit)
         )
         return list(result.scalars().all())
 
@@ -243,7 +261,9 @@ class ClientRepository:
         await self.session.refresh(client)
         return client
 
-    async def find_or_create_for_shopper(self, user: User, created_by_id: int) -> Client:
+    async def find_or_create_for_shopper(
+        self, user: User, created_by_id: int
+    ) -> Client:
         if user.shopper_phone:
             found = await self.search(user.shopper_phone, limit=1)
             if found:
@@ -300,14 +320,15 @@ class SaleRepository:
         client_id: int,
         seller_id: int,
     ) -> tuple[bool, str | None]:
-        """Register sales and decrement stock when a client order is completed."""
-        sale_date = date.today()
+        """Register sales and decrement stock on client order completion."""
+        sale_date = tomsk_today()
         notes = f"Заявка №{order.id}"
         inst_date = order.installation_date
         inst_time = order.installation_time
         sale_status = (
             SaleStatus.SCHEDULED
-            if order.status == OrderRequestStatus.INSTALLATION_SCHEDULED and inst_date
+            if order.status == OrderRequestStatus.INSTALLATION_SCHEDULED
+            and inst_date
             else SaleStatus.NEW
         )
 
@@ -336,8 +357,10 @@ class SaleRepository:
         await self.session.commit()
         return True, None
 
-    async def upcoming_installations(self, from_date: date | None = None) -> list[Sale]:
-        d = from_date or date.today()
+    async def upcoming_installations(
+        self, from_date: date | None = None
+    ) -> list[Sale]:
+        d = from_date or tomsk_today()
         result = await self.session.execute(
             select(Sale)
             .options(
@@ -355,7 +378,10 @@ class SaleRepository:
         return list(result.scalars().all())
 
     async def set_installation(
-        self, sale_id: int, installation_date: date, installation_time: str | None
+        self,
+        sale_id: int,
+        installation_date: date,
+        installation_time: str | None,
     ) -> Sale | None:
         sale = await self.session.get(Sale, sale_id)
         if not sale:
@@ -379,7 +405,9 @@ class SaleRepository:
         )
         if search:
             pattern = f"%{search}%"
-            conditions = Client.full_name.ilike(pattern) | Client.phone.ilike(pattern)
+            conditions = Client.full_name.ilike(pattern) | Client.phone.ilike(
+                pattern
+            )
             digits = re.sub(r"\D", "", search)
             if len(digits) >= 10:
                 if len(digits) == 11 and digits[0] in "78":
@@ -387,15 +415,23 @@ class SaleRepository:
                 if len(digits) == 10:
                     conditions = conditions | Client.phone.ilike(f"%{digits}%")
             q = q.where(conditions)
-        q = q.order_by(Sale.sale_date.desc(), Sale.id.desc()).offset(offset).limit(limit)
+        q = (
+            q.order_by(Sale.sale_date.desc(), Sale.id.desc())
+            .offset(offset)
+            .limit(limit)
+        )
         result = await self.session.execute(q)
         return list(result.scalars().all())
 
     async def count_orders(self, search: str | None = None) -> int:
-        q = select(func.count(Sale.id)).join(Client, Sale.client_id == Client.id)
+        q = select(func.count(Sale.id)).join(
+            Client, Sale.client_id == Client.id
+        )
         if search:
             pattern = f"%{search}%"
-            conditions = Client.full_name.ilike(pattern) | Client.phone.ilike(pattern)
+            conditions = Client.full_name.ilike(pattern) | Client.phone.ilike(
+                pattern
+            )
             digits = re.sub(r"\D", "", search)
             if len(digits) >= 10:
                 if len(digits) == 11 and digits[0] in "78":
@@ -408,7 +444,9 @@ class SaleRepository:
 
     async def stats_summary(self) -> dict:
         total_sales = await self.session.execute(
-            select(func.count(Sale.id), func.coalesce(func.sum(Sale.amount), 0))
+            select(
+                func.count(Sale.id), func.coalesce(func.sum(Sale.amount), 0)
+            )
         )
         count, revenue = total_sales.one()
 
@@ -433,13 +471,17 @@ class CartRepository:
     async def list_items(self, user_id: int) -> list[CartItem]:
         result = await self.session.execute(
             select(CartItem)
-            .options(selectinload(CartItem.product).selectinload(Product.category))
+            .options(
+                selectinload(CartItem.product).selectinload(Product.category)
+            )
             .where(CartItem.user_id == user_id)
             .order_by(CartItem.id)
         )
         return list(result.scalars().all())
 
-    async def add(self, user_id: int, product_id: int, qty: int = 1) -> CartItem:
+    async def add(
+        self, user_id: int, product_id: int, qty: int = 1
+    ) -> CartItem:
         result = await self.session.execute(
             select(CartItem).where(
                 CartItem.user_id == user_id,
@@ -450,13 +492,17 @@ class CartRepository:
         if item:
             item.quantity += qty
         else:
-            item = CartItem(user_id=user_id, product_id=product_id, quantity=qty)
+            item = CartItem(
+                user_id=user_id, product_id=product_id, quantity=qty
+            )
             self.session.add(item)
         await self.session.commit()
         await self.session.refresh(item)
         return item
 
-    async def set_quantity(self, user_id: int, product_id: int, quantity: int) -> bool:
+    async def set_quantity(
+        self, user_id: int, product_id: int, quantity: int
+    ) -> bool:
         result = await self.session.execute(
             select(CartItem).where(
                 CartItem.user_id == user_id,
@@ -474,7 +520,9 @@ class CartRepository:
         return True
 
     async def clear(self, user_id: int) -> None:
-        result = await self.session.execute(select(CartItem).where(CartItem.user_id == user_id))
+        result = await self.session.execute(
+            select(CartItem).where(CartItem.user_id == user_id)
+        )
         for item in result.scalars().all():
             await self.session.delete(item)
         await self.session.commit()
@@ -485,7 +533,9 @@ class CartRepository:
 
     async def count_items(self, user_id: int) -> int:
         result = await self.session.execute(
-            select(func.coalesce(func.sum(CartItem.quantity), 0)).where(CartItem.user_id == user_id)
+            select(func.coalesce(func.sum(CartItem.quantity), 0)).where(
+                CartItem.user_id == user_id
+            )
         )
         return int(result.scalar_one() or 0)
 
@@ -520,16 +570,22 @@ class OrderRequestRepository:
         result = await self.session.execute(
             select(OrderRequest)
             .options(
-                selectinload(OrderRequest.items).selectinload(OrderRequestItem.product),
+                selectinload(OrderRequest.items).selectinload(
+                    OrderRequestItem.product
+                ),
                 selectinload(OrderRequest.user),
                 selectinload(OrderRequest.assigned_to),
-                selectinload(OrderRequest.messages).selectinload(OrderMessage.sender),
+                selectinload(OrderRequest.messages).selectinload(
+                    OrderMessage.sender
+                ),
             )
             .where(OrderRequest.id == order_id)
         )
         return result.scalar_one_or_none()
 
-    async def list_for_user(self, user_id: int, limit: int = 10) -> list[OrderRequest]:
+    async def list_for_user(
+        self, user_id: int, limit: int = 10
+    ) -> list[OrderRequest]:
         result = await self.session.execute(
             select(OrderRequest)
             .options(selectinload(OrderRequest.items))
@@ -539,7 +595,9 @@ class OrderRequestRepository:
         )
         return list(result.scalars().all())
 
-    async def list_pending(self, offset: int = 0, limit: int = 5) -> list[OrderRequest]:
+    async def list_pending(
+        self, offset: int = 0, limit: int = 5
+    ) -> list[OrderRequest]:
         result = await self.session.execute(
             select(OrderRequest)
             .options(
@@ -564,7 +622,9 @@ class OrderRequestRepository:
     async def count_active(self) -> int:
         return await self.count_pending()
 
-    async def assign(self, order_id: int, staff_id: int) -> OrderRequest | None:
+    async def assign(
+        self, order_id: int, staff_id: int
+    ) -> OrderRequest | None:
         order = await self.get(order_id)
         if not order:
             return None
@@ -573,7 +633,9 @@ class OrderRequestRepository:
         await self.session.commit()
         return await self.get(order_id)
 
-    async def set_status(self, order_id: int, status: OrderRequestStatus) -> OrderRequest | None:
+    async def set_status(
+        self, order_id: int, status: OrderRequestStatus
+    ) -> OrderRequest | None:
         order = await self.session.get(OrderRequest, order_id)
         if not order:
             return None
@@ -581,7 +643,9 @@ class OrderRequestRepository:
         await self.session.commit()
         return await self.get(order_id)
 
-    async def set_staff_notes(self, order_id: int, notes: str | None) -> OrderRequest | None:
+    async def set_staff_notes(
+        self, order_id: int, notes: str | None
+    ) -> OrderRequest | None:
         order = await self.session.get(OrderRequest, order_id)
         if not order:
             return None
@@ -626,26 +690,33 @@ class OrderRequestRepository:
                 selectinload(OrderRequest.assigned_to),
             )
             .where(
-                OrderRequest.status == OrderRequestStatus.INSTALLATION_SCHEDULED,
+                OrderRequest.status
+                == OrderRequestStatus.INSTALLATION_SCHEDULED,
                 OrderRequest.installation_date.is_not(None),
                 OrderRequest.installation_date >= from_date,
                 OrderRequest.installation_date <= to_date,
             )
-            .order_by(OrderRequest.installation_date, OrderRequest.installation_time)
+            .order_by(
+                OrderRequest.installation_date, OrderRequest.installation_time
+            )
         )
         return list(result.scalars().all())
 
     async def orders_installation_on(self, target: date) -> list[OrderRequest]:
         return await self.list_installations_between(target, target)
 
-    async def orders_stale_for_staff(self, hours: int = 24) -> list[OrderRequest]:
+    async def orders_stale_for_staff(
+        self, hours: int = 24
+    ) -> list[OrderRequest]:
         from datetime import datetime, timedelta, timezone
 
         result = await self.session.execute(
             select(OrderRequest)
             .options(
                 selectinload(OrderRequest.user),
-                selectinload(OrderRequest.messages).selectinload(OrderMessage.sender),
+                selectinload(OrderRequest.messages).selectinload(
+                    OrderMessage.sender
+                ),
             )
             .where(OrderRequest.status.in_(ACTIVE_ORDER_STATUSES))
         )
@@ -684,8 +755,12 @@ class OrderMessageRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def add(self, order_id: int, sender_id: int, text: str) -> OrderMessage:
-        msg = OrderMessage(order_request_id=order_id, sender_id=sender_id, text=text.strip())
+    async def add(
+        self, order_id: int, sender_id: int, text: str
+    ) -> OrderMessage:
+        msg = OrderMessage(
+            order_request_id=order_id, sender_id=sender_id, text=text.strip()
+        )
         self.session.add(msg)
         await self.session.commit()
         await self.session.refresh(msg)
@@ -696,7 +771,9 @@ class OrderMessageRepository:
         )
         return result.scalar_one()
 
-    async def list_for_order(self, order_id: int, limit: int = 50) -> list[OrderMessage]:
+    async def list_for_order(
+        self, order_id: int, limit: int = 50
+    ) -> list[OrderMessage]:
         result = await self.session.execute(
             select(OrderMessage)
             .options(selectinload(OrderMessage.sender))

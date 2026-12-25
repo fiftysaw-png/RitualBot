@@ -15,7 +15,9 @@ async def pick_category(callback: CallbackQuery, state: FSMContext):
     await state.update_data(category_id=cat_id)
     await state.set_state(ProductForm.name)
     await callback.message.edit_text("Название товара:")
-    await callback.message.answer("Введите название товара:", reply_markup=cancel_kb())
+    await callback.message.answer(
+        "Введите название товара:", reply_markup=cancel_kb()
+    )
     await callback.answer()
 
 

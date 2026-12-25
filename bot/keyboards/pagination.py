@@ -7,8 +7,16 @@ CATALOG_PAGE_SIZE = 5
 
 def _footer_row(prefix: str) -> list[InlineKeyboardButton]:
     if prefix == "shop":
-        return [InlineKeyboardButton(text="🏠 Меню", callback_data=f"{prefix}:menu")]
-    return [InlineKeyboardButton(text="❌ Отмена", callback_data=f"{prefix}:cancel")]
+        return [
+            InlineKeyboardButton(
+                text="🏠 Меню", callback_data=f"{prefix}:menu"
+            )
+        ]
+    return [
+        InlineKeyboardButton(
+            text="❌ Отмена", callback_data=f"{prefix}:cancel"
+        )
+    ]
 
 
 def _total_pages(count: int, page_size: int = CATALOG_PAGE_SIZE) -> int:
@@ -27,7 +35,7 @@ def products_page_kb(
     pages = _total_pages(total)
     page = max(0, min(page, pages - 1))
     start = page * CATALOG_PAGE_SIZE
-    chunk = products[start : start + CATALOG_PAGE_SIZE]
+    chunk = products[start:start + CATALOG_PAGE_SIZE]
 
     buttons: list[list[InlineKeyboardButton]] = []
     for i, p in enumerate(chunk):
@@ -72,7 +80,11 @@ def products_page_kb(
         buttons.append(nav)
 
     buttons.append(
-        [InlineKeyboardButton(text="◀️ Категории", callback_data=f"{prefix}:back_cats")]
+        [
+            InlineKeyboardButton(
+                text="◀️ Категории", callback_data=f"{prefix}:back_cats"
+            )
+        ]
     )
     buttons.append(_footer_row(prefix))
     return InlineKeyboardMarkup(inline_keyboard=buttons)
@@ -110,10 +122,18 @@ def product_detail_kb(
         buttons.append(nav)
 
     buttons.append(
-        [InlineKeyboardButton(text="◀️ К списку", callback_data=f"{prefix}:cpage:{cat_id}:0")]
+        [
+            InlineKeyboardButton(
+                text="◀️ К списку", callback_data=f"{prefix}:cpage:{cat_id}:0"
+            )
+        ]
     )
     buttons.append(
-        [InlineKeyboardButton(text="◀️ Категории", callback_data=f"{prefix}:back_cats")]
+        [
+            InlineKeyboardButton(
+                text="◀️ Категории", callback_data=f"{prefix}:back_cats"
+            )
+        ]
     )
     buttons.append(_footer_row(prefix))
     return InlineKeyboardMarkup(inline_keyboard=buttons)
@@ -134,32 +154,46 @@ def shop_product_detail_kb(
                 text="🛒 В корзину",
                 callback_data=f"{prefix}:add:{product_id}",
             ),
-            InlineKeyboardButton(text="🛒 Корзина", callback_data=f"{prefix}:cart"),
+            InlineKeyboardButton(
+                text="🛒 Корзина", callback_data=f"{prefix}:cart"
+            ),
         ],
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def clients_list_kb(page: int, total_pages: int, *, searching: bool = False) -> InlineKeyboardMarkup:
+def clients_list_kb(
+    page: int, total_pages: int, *, searching: bool = False
+) -> InlineKeyboardMarkup:
     buttons: list[list[InlineKeyboardButton]] = []
     nav: list[InlineKeyboardButton] = []
     if page > 0:
         nav.append(
-            InlineKeyboardButton(text="◀️", callback_data=f"clt:page:{page - 1}")
+            InlineKeyboardButton(
+                text="◀️", callback_data=f"clt:page:{page - 1}"
+            )
         )
     nav.append(
-        InlineKeyboardButton(text=f"{page + 1}/{total_pages}", callback_data="clt:noop")
+        InlineKeyboardButton(
+            text=f"{page + 1}/{total_pages}", callback_data="clt:noop"
+        )
     )
     if page < total_pages - 1:
         nav.append(
-            InlineKeyboardButton(text="▶️", callback_data=f"clt:page:{page + 1}")
+            InlineKeyboardButton(
+                text="▶️", callback_data=f"clt:page:{page + 1}"
+            )
         )
     if nav:
         buttons.append(nav)
 
     if searching:
         buttons.append(
-            [InlineKeyboardButton(text="✖️ Сбросить поиск", callback_data="clt:clear_search")]
+            [
+                InlineKeyboardButton(
+                    text="✖️ Сбросить поиск", callback_data="clt:clear_search"
+                )
+            ]
         )
     else:
         buttons.append(

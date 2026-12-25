@@ -1,6 +1,6 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from database.enums import OrderRequestStatus
+from bot.utils.time import format_datetime
 from database.models import CartItem, OrderRequest
 
 
@@ -13,20 +13,34 @@ def cart_kb(items: list[CartItem]) -> InlineKeyboardMarkup:
             name = name[:15] + "…"
         buttons.append(
             [
-                InlineKeyboardButton(text="➖", callback_data=f"shop:dec:{pid}"),
+                InlineKeyboardButton(
+                    text="➖", callback_data=f"shop:dec:{pid}"
+                ),
                 InlineKeyboardButton(text=name, callback_data="shop:noop"),
-                InlineKeyboardButton(text="➕", callback_data=f"shop:inc:{pid}"),
+                InlineKeyboardButton(
+                    text="➕", callback_data=f"shop:inc:{pid}"
+                ),
             ]
         )
         buttons.append(
-            [InlineKeyboardButton(text="🗑 Убрать", callback_data=f"shop:rm:{pid}")]
+            [
+                InlineKeyboardButton(
+                    text="🗑 Убрать", callback_data=f"shop:rm:{pid}"
+                )
+            ]
         )
     buttons.append(
-        [InlineKeyboardButton(text="✅ Оформить заявку", callback_data="shop:submit")]
+        [
+            InlineKeyboardButton(
+                text="✅ Оформить заявку", callback_data="shop:submit"
+            )
+        ]
     )
     buttons.append(
         [
-            InlineKeyboardButton(text="📦 Каталог", callback_data="shop:catalog"),
+            InlineKeyboardButton(
+                text="📦 Каталог", callback_data="shop:catalog"
+            ),
             InlineKeyboardButton(text="🏠 Меню", callback_data="shop:menu"),
         ]
     )
@@ -39,12 +53,17 @@ def my_orders_kb(orders: list[OrderRequest]) -> InlineKeyboardMarkup:
         buttons.append(
             [
                 InlineKeyboardButton(
-                    text=f"№{o.id} — {o.created_at.strftime('%d.%m.%Y')}",
+                    text=(
+                        f"№{o.id} — "
+                        f"{format_datetime(o.created_at, '%d.%m.%Y')}"
+                    ),
                     callback_data=f"shop:order:{o.id}",
                 )
             ]
         )
-    buttons.append([InlineKeyboardButton(text="🏠 Меню", callback_data="shop:menu")])
+    buttons.append(
+        [InlineKeyboardButton(text="🏠 Меню", callback_data="shop:menu")]
+    )
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
@@ -81,7 +100,13 @@ def shop_order_detail_kb(order: OrderRequest) -> InlineKeyboardMarkup:
                 )
             ]
         )
-    buttons.append([InlineKeyboardButton(text="◀️ К списку", callback_data="shop:my_orders")])
+    buttons.append(
+        [
+            InlineKeyboardButton(
+                text="◀️ К списку", callback_data="shop:my_orders"
+            )
+        ]
+    )
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
@@ -89,8 +114,12 @@ def order_confirm_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="✅ Отправить", callback_data="shop:confirm_yes"),
-                InlineKeyboardButton(text="❌ Отмена", callback_data="shop:confirm_no"),
+                InlineKeyboardButton(
+                    text="✅ Отправить", callback_data="shop:confirm_yes"
+                ),
+                InlineKeyboardButton(
+                    text="❌ Отмена", callback_data="shop:confirm_no"
+                ),
             ]
         ]
     )

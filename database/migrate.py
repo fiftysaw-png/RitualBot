@@ -1,4 +1,7 @@
-"""Применяет изменения схемы к уже существующей БД (create_all новые таблицы не дополняет)."""
+"""Применяет изменения схемы к уже существующей БД.
+
+create_all новые таблицы не дополняет.
+"""
 
 import logging
 
@@ -46,10 +49,13 @@ async def _ensure_order_status_enums(conn) -> None:
         if has_old and not has_new:
             await conn.execute(
                 text(
-                    f"ALTER TYPE orderrequeststatus RENAME VALUE '{old}' TO '{new}'"
+                    f"ALTER TYPE orderrequeststatus "
+                    f"RENAME VALUE '{old}' TO '{new}'"
                 )
             )
-            logger.info("Migration: rename orderrequeststatus %s -> %s", old, new)
+            logger.info(
+                "Migration: rename orderrequeststatus %s -> %s", old, new
+            )
         else:
             logger.info(
                 "Migration: skip rename %s -> %s (old=%s, new=%s)",
@@ -66,14 +72,19 @@ async def _ensure_order_status_enums(conn) -> None:
             )
             logger.info("Migration: orderrequeststatus.%s", value)
         else:
-            logger.info("Migration: orderrequeststatus.%s already exists", value)
+            logger.info(
+                "Migration: orderrequeststatus.%s already exists", value
+            )
 
 
 async def run_migrations() -> None:
     async with engine.begin() as conn:
         for column, col_type in USER_COLUMNS:
             await conn.execute(
-                text(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {column} {col_type}")
+                text(
+                    "ALTER TABLE users ADD COLUMN IF NOT EXISTS "
+                    f"{column} {col_type}"
+                )
             )
             logger.info("Migration: users.%s", column)
 
@@ -97,7 +108,8 @@ async def run_migrations() -> None:
                 """
                 CREATE TABLE IF NOT EXISTS order_messages (
                     id SERIAL PRIMARY KEY,
-                    order_request_id INTEGER NOT NULL REFERENCES order_requests(id),
+                    order_request_id INTEGER NOT NULL
+                        REFERENCES order_requests(id),
                     sender_id INTEGER NOT NULL REFERENCES users(id),
                     text TEXT NOT NULL,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -107,7 +119,8 @@ async def run_migrations() -> None:
         )
         await conn.execute(
             text(
-                "CREATE INDEX IF NOT EXISTS ix_order_messages_order_request_id "
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_order_messages_order_request_id "
                 "ON order_messages (order_request_id)"
             )
         )
@@ -122,6 +135,9 @@ async def run_migrations() -> None:
         ]
         for column, col_type in order_columns:
             await conn.execute(
-                text(f"ALTER TABLE order_requests ADD COLUMN IF NOT EXISTS {column} {col_type}")
+                text(
+                    "ALTER TABLE order_requests ADD COLUMN IF NOT EXISTS "
+                    f"{column} {col_type}"
+                )
             )
             logger.info("Migration: order_requests.%s", column)

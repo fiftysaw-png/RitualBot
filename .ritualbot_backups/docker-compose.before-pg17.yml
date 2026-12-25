@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "timezone=Asia/Tomsk"]
+    environment:
+      TZ: Asia/Tomsk
+      POSTGRES_USER: ritual
+      POSTGRES_PASSWORD: ritual
+      POSTGRES_DB: ritual_bot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ritual -d ritual_bot"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      TZ: Asia/Tomsk
+      DATABASE_URL: postgresql+asyncpg://ritual:ritual@db:5432/ritual_bot
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

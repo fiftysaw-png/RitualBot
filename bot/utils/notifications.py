@@ -33,7 +33,9 @@ async def notify_staff_order_chat(
         if exclude_telegram_id and tg_id == exclude_telegram_id:
             continue
         try:
-            await bot.send_message(tg_id, text, parse_mode="HTML", reply_markup=markup)
+            await bot.send_message(
+                tg_id, text, parse_mode="HTML", reply_markup=markup
+            )
         except Exception as e:
             logger.warning("Failed to notify %s: %s", tg_id, e)
 
@@ -56,19 +58,28 @@ async def notify_client_order_status(
         )
         return True
     except Exception as e:
-        logger.warning("Failed to notify client %s: %s", order.user.telegram_id, e)
+        logger.warning(
+            "Failed to notify client %s: %s", order.user.telegram_id, e
+        )
         return False
 
 
-async def notify_staff_new_order(bot: Bot, session: AsyncSession, order_id: int) -> None:
+async def notify_staff_new_order(
+    bot: Bot, session: AsyncSession, order_id: int
+) -> None:
     order = await OrderRequestRepository(session).get(order_id)
     if not order:
         return
-    text = f"🆕 <b>Новая заявка от клиента!</b>\n\n{format_order_request(order, for_staff=True)}"
+    text = (
+        "🆕 <b>Новая заявка от клиента!</b>\n\n"
+        f"{format_order_request(order, for_staff=True)}"
+    )
     markup = staff_order_notify_kb(order_id)
     telegram_ids = await UserRepository(session).list_staff_telegram_ids()
     for tg_id in set(telegram_ids):
         try:
-            await bot.send_message(tg_id, text, parse_mode="HTML", reply_markup=markup)
+            await bot.send_message(
+                tg_id, text, parse_mode="HTML", reply_markup=markup
+            )
         except Exception as e:
             logger.warning("Failed to notify %s: %s", tg_id, e)

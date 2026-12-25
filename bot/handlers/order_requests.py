@@ -7,10 +7,27 @@ from aiogram.types import CallbackQuery, Message
 from bot.filters.role import RoleFilter
 from bot.keyboards.common import cancel_kb, main_menu
 from bot.keyboards.shop import shop_order_reply_kb
-from bot.keyboards.orders import staff_order_detail_kb, staff_orders_list_kb
-from bot.states import OrderChatForm, OrderInstallationForm, OrderNotesForm, OrderSearchForm
-from bot.utils.notifications import notify_client_order_status, notify_staff_order_chat
-from bot.utils.order_views import format_order_with_chat, order_can_complete, order_chat_allowed
+from bot.keyboards.orders import (
+    staff_order_chat_kb,
+    staff_order_detail_kb,
+    staff_orders_list_kb,
+)
+from bot.states import (
+    OrderChatForm,
+    OrderInstallationForm,
+    OrderNotesForm,
+    OrderSearchForm,
+)
+from bot.utils.notifications import (
+    notify_client_order_status,
+)
+from bot.utils.formatters import format_order_chat
+from bot.utils.order_views import (
+    format_order_with_chat,
+    order_can_complete,
+    order_chat_allowed,
+)
+from bot.utils.time import format_datetime
 from database.enums import OrderRequestStatus, UserRole
 from database.repositories import (
     ClientRepository,
@@ -37,19 +54,33 @@ async def orders_menu(message: Message, session: AsyncSession):
     await message.answer(header + text, parse_mode="HTML", reply_markup=markup)
 
 
-async def _build_list_page(session: AsyncSession, page: int) -> tuple[str, object, int]:
+async def _build_list_page(
+    session: AsyncSession, page: int
+) -> tuple[str, object, int]:
     repo = OrderRequestRepository(session)
     total = await repo.count_pending()
     total_pages = max(1, (total + ORDERS_PAGE_SIZE - 1) // ORDERS_PAGE_SIZE)
     page = max(0, min(page, total_pages - 1))
-    orders = await repo.list_pending(offset=page * ORDERS_PAGE_SIZE, limit=ORDERS_PAGE_SIZE)
+    orders = await repo.list_pending(
+        offset=page * ORDERS_PAGE_SIZE, limit=ORDERS_PAGE_SIZE
+    )
     if not orders:
-        return "Нет активных заявок.", staff_orders_list_kb([], 0, 1), total_pages
+        return (
+            "Нет активных заявок.",
+            staff_orders_list_kb([], 0, 1),
+            total_pages,
+        )
     lines = []
     for o in orders:
         name = o.user.shopper_name or o.user.full_name or "Клиент"
-        lines.append(f"№{o.id} — {name} — {o.created_at.strftime('%d.%m.%Y %H:%M')}")
-    return "\n".join(lines), staff_orders_list_kb(orders, page, total_pages), total_pages
+        lines.append(
+            f"№{o.id} — {name} — {format_datetime(o.created_at)}"
+        )
+    return (
+        "\n".join(lines),
+        staff_orders_list_kb(orders, page, total_pages),
+        total_pages,
+    )
 
 
 @router.callback_query(F.data.startswith(f"{PREFIX}:list:"))
@@ -103,10 +134,20 @@ async def _staff_start_chat(
 
 @router.callback_query(F.data.startswith(f"{PREFIX}:chat:"))
 async def orders_chat_view(
-    callback: CallbackQuery, state: FSMContext, session: AsyncSession
+    callback: CallbackQuery, session: AsyncSession
 ):
     order_id = int(callback.data.split(":")[-1])
-    await _staff_start_chat(callback, state, session, order_id)
+    order = await OrderRequestRepository(session).get(order_id)
+    if not order:
+        await callback.answer("Не найдена", show_alert=True)
+        return
+    await callback.message.edit_text(
+        f"📋 <b>Заявка №{order_id}</b>\n\n"
+        + format_order_chat(order.messages or [], for_staff=True),
+        parse_mode="HTML",
+        reply_markup=staff_order_chat_kb(order),
+    )
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith(f"{PREFIX}:take:"))
@@ -152,7 +193,9 @@ async def orders_message_send(
         return
     if order.status == OrderRequestStatus.PENDING:
         await OrderRequestRepository(session).assign(order_id, db_user.id)
-    await OrderMessageRepository(session).add(order_id, db_user.id, message.text)
+    await OrderMessageRepository(session).add(
+        order_id, db_user.id, message.text
+    )
     staff_name = db_user.full_name or db_user.username or "Менеджер"
     text = (
         f"💬 <b>Сообщение по заявке №{order_id}</b> от {staff_name}:\n\n"
@@ -171,14 +214,17 @@ async def orders_message_send(
         )
     except Exception:
         await message.answer(
-            "Сообщение сохранено, но клиенту не доставлено (возможно, бот заблокирован).",
+            "Сообщение сохранено, но клиенту не доставлено "
+            "(возможно, бот заблокирован).",
             reply_markup=main_menu(db_user.role),
         )
     await state.clear()
 
 
 @router.message(OrderChatForm.message, F.text == "❌ Отмена")
-async def orders_message_cancel(message: Message, state: FSMContext, db_user: User):
+async def orders_message_cancel(
+    message: Message, state: FSMContext, db_user: User
+):
     await state.clear()
     await message.answer("Отменено.", reply_markup=main_menu(db_user.role))
 
@@ -207,7 +253,9 @@ async def orders_done(
         order, client.id, db_user.id
     )
     if not ok:
-        await callback.answer(err or "Не удалось оформить продажу", show_alert=True)
+        await callback.answer(
+            err or "Не удалось оформить продажу", show_alert=True
+        )
         return
 
     order = await repo.set_status(order_id, OrderRequestStatus.COMPLETED)
@@ -227,7 +275,9 @@ async def orders_done(
 
 
 @router.callback_query(F.data.startswith(f"{PREFIX}:cancel:"))
-async def orders_cancel(callback: CallbackQuery, session: AsyncSession, bot: Bot):
+async def orders_cancel(
+    callback: CallbackQuery, session: AsyncSession, bot: Bot
+):
     order_id = int(callback.data.split(":")[-1])
     order = await OrderRequestRepository(session).set_status(
         order_id, OrderRequestStatus.CANCELLED
@@ -237,7 +287,8 @@ async def orders_cancel(callback: CallbackQuery, session: AsyncSession, bot: Bot
         return
     await notify_client_order_status(bot, order)
     await callback.message.edit_text(
-        format_order_with_chat(order, for_staff=True) + "\n\n❌ Заявка отменена.",
+        format_order_with_chat(order, for_staff=True)
+        + "\n\n❌ Заявка отменена.",
         parse_mode="HTML",
         reply_markup=staff_order_detail_kb(order),
     )
@@ -278,13 +329,17 @@ async def orders_search_submit(
 
 
 @router.message(OrderSearchForm.order_id, F.text == "❌ Отмена")
-async def orders_search_cancel(message: Message, state: FSMContext, db_user: User):
+async def orders_search_cancel(
+    message: Message, state: FSMContext, db_user: User
+):
     await state.clear()
     await message.answer("Отменено.", reply_markup=main_menu(db_user.role))
 
 
 @router.callback_query(F.data.startswith(f"{PREFIX}:notes:"))
-async def orders_notes_start(callback: CallbackQuery, state: FSMContext, session: AsyncSession):
+async def orders_notes_start(
+    callback: CallbackQuery, state: FSMContext, session: AsyncSession
+):
     order_id = int(callback.data.split(":")[-1])
     order = await OrderRequestRepository(session).get(order_id)
     if not order:
@@ -292,9 +347,14 @@ async def orders_notes_start(callback: CallbackQuery, state: FSMContext, session
         return
     await state.set_state(OrderNotesForm.notes)
     await state.update_data(notes_order_id=order_id)
-    current = f"\n\nТекущие заметки:\n{order.staff_notes}" if order.staff_notes else ""
+    current = (
+        f"\n\nТекущие заметки:\n{order.staff_notes}"
+        if order.staff_notes
+        else ""
+    )
     await callback.message.answer(
-        f"Заметки по заявке №{order_id} (адрес, ворота, детали установки).{current}\n\n"
+        f"Заметки по заявке №{order_id} "
+        f"(адрес, ворота, детали установки).{current}\n\n"
         "Отправьте новый текст или «-» чтобы очистить:",
         reply_markup=cancel_kb(),
     )
@@ -308,7 +368,9 @@ async def orders_notes_save(
     data = await state.get_data()
     order_id = data.get("notes_order_id")
     text = None if message.text.strip() == "-" else message.text.strip()
-    order = await OrderRequestRepository(session).set_staff_notes(order_id, text)
+    order = await OrderRequestRepository(session).set_staff_notes(
+        order_id, text
+    )
     await state.clear()
     if not order:
         await message.answer("Заявка не найдена.")
@@ -320,7 +382,9 @@ async def orders_notes_save(
 
 
 @router.message(OrderNotesForm.notes, F.text == "❌ Отмена")
-async def orders_notes_cancel(message: Message, state: FSMContext, db_user: User):
+async def orders_notes_cancel(
+    message: Message, state: FSMContext, db_user: User
+):
     await state.clear()
     await message.answer("Отменено.", reply_markup=main_menu(db_user.role))
 
@@ -344,7 +408,9 @@ async def orders_no_install(
 
 
 @router.callback_query(F.data.startswith(f"{PREFIX}:inst:"))
-async def orders_install_start(callback: CallbackQuery, state: FSMContext, session: AsyncSession):
+async def orders_install_start(
+    callback: CallbackQuery, state: FSMContext, session: AsyncSession
+):
     order_id = int(callback.data.split(":")[-1])
     order = await OrderRequestRepository(session).get(order_id)
     if not order or not order_chat_allowed(order):
@@ -369,12 +435,19 @@ async def orders_install_date(message: Message, state: FSMContext):
         return
     await state.update_data(inst_date=inst_d.isoformat())
     await state.set_state(OrderInstallationForm.time)
-    await message.answer("Время (например 10:00) или «-» если не согласовано:", reply_markup=cancel_kb())
+    await message.answer(
+        "Время (например 10:00) или «-» если не согласовано:",
+        reply_markup=cancel_kb(),
+    )
 
 
 @router.message(OrderInstallationForm.time, F.text != "❌ Отмена")
 async def orders_install_time(
-    message: Message, state: FSMContext, session: AsyncSession, bot: Bot, db_user: User
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    bot: Bot,
+    db_user: User,
 ):
     inst_time = None if message.text.strip() == "-" else message.text.strip()
     data = await state.get_data()
@@ -398,7 +471,9 @@ async def orders_install_time(
 
 @router.message(OrderInstallationForm.date, F.text == "❌ Отмена")
 @router.message(OrderInstallationForm.time, F.text == "❌ Отмена")
-async def orders_install_cancel(message: Message, state: FSMContext, db_user: User):
+async def orders_install_cancel(
+    message: Message, state: FSMContext, db_user: User
+):
     await state.clear()
     await message.answer("Отменено.", reply_markup=main_menu(db_user.role))
 

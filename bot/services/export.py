@@ -1,11 +1,11 @@
 import io
-from datetime import date, timedelta
-from decimal import Decimal
+from datetime import timedelta
 
 from aiogram.types import BufferedInputFile
 from openpyxl import Workbook
 from sqlalchemy import select
 
+from bot.utils.time import format_datetime, tomsk_today
 from database.models import Product, Sale
 from database.repositories import OrderRequestRepository, SaleRepository
 from database.session import async_session
@@ -13,7 +13,8 @@ from sqlalchemy.orm import selectinload
 
 
 async def build_weekly_report() -> BufferedInputFile:
-    since = date.today() - timedelta(days=7)
+    today = tomsk_today()
+    since = today - timedelta(days=7)
     wb = Workbook()
 
     async with async_session() as session:
@@ -21,7 +22,16 @@ async def build_weekly_report() -> BufferedInputFile:
         ws_sales = wb.active
         ws_sales.title = "Продажи"
         ws_sales.append(
-            ["ID", "Дата", "Товар", "Клиент", "Сумма", "Установка", "Продавец", "Примечание"]
+            [
+                "ID",
+                "Дата",
+                "Товар",
+                "Клиент",
+                "Сумма",
+                "Установка",
+                "Продавец",
+                "Примечание",
+            ]
         )
         sales_result = await session.execute(
             select(Sale)
@@ -47,7 +57,9 @@ async def build_weekly_report() -> BufferedInputFile:
                     s.client.full_name if s.client else "—",
                     float(s.amount),
                     inst,
-                    s.seller.full_name or s.seller.username if s.seller else "—",
+                    s.seller.full_name or s.seller.username
+                    if s.seller
+                    else "—",
                     s.notes or "",
                 ]
             )
@@ -77,7 +89,7 @@ async def build_weekly_report() -> BufferedInputFile:
             ws_orders.append(
                 [
                     o.id,
-                    o.created_at.strftime("%d.%m.%Y %H:%M"),
+                    format_datetime(o.created_at),
                     o.status.value,
                     o.user.shopper_name or o.user.full_name or "—",
                     o.user.shopper_phone or "—",
@@ -89,9 +101,13 @@ async def build_weekly_report() -> BufferedInputFile:
 
         # Остатки
         ws_stock = wb.create_sheet("Остатки")
-        ws_stock.append(["ID", "Категория", "Товар", "Цена", "Остаток", "Активен"])
+        ws_stock.append(
+            ["ID", "Категория", "Товар", "Цена", "Остаток", "Активен"]
+        )
         products_result = await session.execute(
-            select(Product).options(selectinload(Product.category)).order_by(Product.name)
+            select(Product)
+            .options(selectinload(Product.category))
+            .order_by(Product.name)
         )
         for p in products_result.scalars().all():
             ws_stock.append(
@@ -105,10 +121,10 @@ async def build_weekly_report() -> BufferedInputFile:
                 ]
             )
 
-        stats = await SaleRepository(session).stats_summary()
+        await SaleRepository(session).stats_summary()
 
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
-    filename = f"ritual_report_{date.today().strftime('%Y-%m-%d')}.xlsx"
+    filename = f"ritual_report_{today.strftime('%Y-%m-%d')}.xlsx"
     return BufferedInputFile(buf.read(), filename=filename)

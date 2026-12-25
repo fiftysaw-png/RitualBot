@@ -30,10 +30,15 @@ def _parse_order_deep_link(text: str | None) -> int | None:
 
 @router.message(CommandStart())
 async def cmd_start(
-    message: Message, db_user: User | None, state: FSMContext, session: AsyncSession
+    message: Message,
+    db_user: User | None,
+    state: FSMContext,
+    session: AsyncSession,
 ):
     if not db_user:
-        await message.answer("Ошибка авторизации. Попробуйте ещё раз через /start")
+        await message.answer(
+            "Ошибка авторизации. Попробуйте ещё раз через /start"
+        )
         return
 
     order_id = _parse_order_deep_link(message.text)
@@ -43,7 +48,9 @@ async def cmd_start(
             await start_shopper_onboarding(message, state)
             return
         if order_id is not None:
-            opened = await open_client_order(message, session, db_user, order_id)
+            opened = await open_client_order(
+                message, session, db_user, order_id
+            )
             if opened:
                 await message.answer(
                     "Главное меню:",
@@ -51,9 +58,12 @@ async def cmd_start(
                 )
                 return
         await message.answer(
-            f"Здравствуйте, {db_user.shopper_name or db_user.full_name or 'гость'}!\n\n"
-            "Просматривайте каталог, добавляйте товары в корзину и отправьте заявку — "
-            "менеджер свяжется с вами для консультации. Установку при необходимости "
+            f"Здравствуйте, "
+            f"{db_user.shopper_name or db_user.full_name or 'гость'}!\n\n"
+            "Просматривайте каталог, добавляйте товары в корзину "
+            "и отправьте заявку — "
+            "менеджер свяжется с вами для консультации. "
+            "Установку при необходимости "
             "обсуждают в переписке по заявке.",
             reply_markup=main_menu(UserRole.CLIENT),
         )

@@ -11,4 +11,6 @@ router = Router()
 @router.message(F.text == "❌ Отмена")
 async def global_cancel(message: Message, state: FSMContext, db_user: User):
     await state.clear()
-    await message.answer("Действие отменено.", reply_markup=main_menu(db_user.role))
+    await message.answer(
+        "Действие отменено.", reply_markup=main_menu(db_user.role)
+    )

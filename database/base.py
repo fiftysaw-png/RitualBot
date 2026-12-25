@@ -9,5 +9,8 @@ class Base(DeclarativeBase):
 
 
 def pg_enum(enum_cls: type[enum.Enum]) -> SAEnum:
-    """Совместимость с PostgreSQL enum, созданными SQLAlchemy (имена: ADMIN, PENDING)."""
+    """Совместимость с PostgreSQL enum, созданными SQLAlchemy.
+
+    Имена: ADMIN, PENDING.
+    """
     return SAEnum(enum_cls, native_enum=True)

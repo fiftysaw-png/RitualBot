@@ -17,7 +17,11 @@ async def show_product_card(
     total: int,
     shopper: bool = False,
 ) -> None:
-    text = format_product_for_shopper(product) if shopper else format_product(product)
+    text = (
+        format_product_for_shopper(product)
+        if shopper
+        else format_product(product)
+    )
     markup: InlineKeyboardMarkup
     if shopper:
         markup = shop_product_detail_kb(prefix, cat_id, idx, total, product.id)
@@ -28,7 +32,11 @@ async def show_product_card(
     if product.photo_file_id:
         if msg.photo:
             await msg.edit_media(
-                media=InputMediaPhoto(media=product.photo_file_id, caption=text, parse_mode="HTML"),
+                media=InputMediaPhoto(
+                    media=product.photo_file_id,
+                    caption=text,
+                    parse_mode="HTML",
+                ),
                 reply_markup=markup,
             )
         else:

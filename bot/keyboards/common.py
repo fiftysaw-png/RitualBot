@@ -1,4 +1,9 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 
 from bot.keyboards.pagination import _footer_row
 from database.enums import UserRole
@@ -35,13 +40,19 @@ def cancel_kb() -> ReplyKeyboardMarkup:
 
 def back_inline(callback: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[[InlineKeyboardButton(text="◀️ Назад", callback_data=callback)]]
+        inline_keyboard=[
+            [InlineKeyboardButton(text="◀️ Назад", callback_data=callback)]
+        ]
     )
 
 
 def categories_kb(categories: list, prefix: str) -> InlineKeyboardMarkup:
     buttons = [
-        [InlineKeyboardButton(text=c.name, callback_data=f"{prefix}:cat:{c.id}")]
+        [
+            InlineKeyboardButton(
+                text=c.name, callback_data=f"{prefix}:cat:{c.id}"
+            )
+        ]
         for c in categories
     ]
     buttons.append(_footer_row(prefix))
@@ -52,8 +63,20 @@ def products_kb(products: list, prefix: str) -> InlineKeyboardMarkup:
     buttons = []
     for p in products:
         label = f"{p.name} — {p.price} ₽ (склад: {p.stock_quantity})"
-        buttons.append([InlineKeyboardButton(text=label, callback_data=f"{prefix}:prod:{p.id}")])
-    buttons.append([InlineKeyboardButton(text="◀️ Категории", callback_data=f"{prefix}:back_cats")])
+        buttons.append(
+            [
+                InlineKeyboardButton(
+                    text=label, callback_data=f"{prefix}:prod:{p.id}"
+                )
+            ]
+        )
+    buttons.append(
+        [
+            InlineKeyboardButton(
+                text="◀️ Категории", callback_data=f"{prefix}:back_cats"
+            )
+        ]
+    )
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 

@@ -15,7 +15,9 @@ router = Router()
 router.message.filter(RoleFilter(UserRole.CLIENT))
 
 
-async def start_shopper_onboarding(message: Message, state: FSMContext) -> None:
+async def start_shopper_onboarding(
+    message: Message, state: FSMContext
+) -> None:
     await state.set_state(ShopperOnboarding.full_name)
     await message.answer(
         "👋 <b>Добро пожаловать!</b>\n\n"
@@ -69,7 +71,8 @@ async def onboarding_finish(
     await state.clear()
     await message.answer(
         "✅ Спасибо! Анкета сохранена.\n\n"
-        "Просматривайте каталог, добавляйте товары в корзину и отправьте заявку — "
+        "Просматривайте каталог, добавляйте товары в корзину "
+        "и отправьте заявку — "
         "менеджер свяжется с вами для консультации.",
         reply_markup=main_menu(UserRole.CLIENT),
     )
